@@ -23,3 +23,5 @@ Management writes (including credential provision/rotate/revoke) require distinc
 ## Consequences and decision gate
 
 Select federation/token exchange, token audience and lifetime, actor/tenant claims, authorization ownership, management/discovery/preview/published-execution permissions, revocation, key rotation, and scheduled/background caller semantics before route implementation. The supported Grafana identity context must be verified in the explicitly gated #4/#14 spike; do not assume internal APIs. Tests must reject missing, forged, stale, revoked, cross-tenant, and mismatched actor/connection/resource/capability/version/dependency contexts, prove authorization precedes secret resolution, and assert fail-closed behavior on identity/policy outages. No specific identity product or protocol is selected here.
+
+The bridge bootstrap mechanism is also unresolved: prefer external workload identity; if a credential is necessary, ADR-0005 permits only Grafana-supported encrypted `secureJsonData`, never `jsonData` or browser-visible configuration. Verify storage, rotation, and revocation semantics for the selected Grafana versions before relying on it.
