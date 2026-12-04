@@ -1,0 +1,80 @@
+.data-studio-app {
+  --shell-surface: #fff;
+  --shell-text: #202226;
+  --shell-muted: #5b6472;
+  --shell-border: #d8dce2;
+  --shell-status-surface: #f0faf3;
+  --shell-status-text: #245c37;
+  --shell-status-border: #b9dfc7;
+  --shell-status-indicator: #299447;
+  box-sizing: border-box;
+  max-width: 720px;
+  margin: 8vh auto;
+  padding: 40px;
+  border: 1px solid var(--shell-border);
+  border-radius: 12px;
+  background: var(--shell-surface);
+  box-shadow: 0 8px 24px rgb(20 30 55 / 8%);
+  color: var(--shell-text);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+body.theme-dark .data-studio-app {
+  --shell-surface: #1d2025;
+  --shell-text: #e6e8eb;
+  --shell-muted: #a7b0be;
+  --shell-border: #3a3f46;
+  --shell-status-surface: #1b2b20;
+  --shell-status-text: #b7e0c3;
+  --shell-status-border: #315a3d;
+  --shell-status-indicator: #73bf69;
+  box-shadow: none;
+}
+
+.data-studio-app .eyebrow {
+  margin: 0 0 12px;
+  color: var(--shell-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.data-studio-app h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  letter-spacing: -0.035em;
+}
+
+.data-studio-app .description {
+  margin: 12px 0 28px;
+  color: var(--shell-muted);
+  font-size: 1.05rem;
+}
+
+.data-studio-app .status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--shell-status-border);
+  border-radius: 8px;
+  background: var(--shell-status-surface);
+  color: var(--shell-status-text);
+  font-weight: 600;
+}
+
+.data-studio-app .status-indicator {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--shell-status-indicator);
+}
+
+.data-studio-app .notice {
+  margin: 24px 0 0;
+  color: var(--shell-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}

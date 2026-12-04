@@ -12,7 +12,7 @@ These records capture architecture decisions approved in [epic #2](https://githu
 | [0006](0006-identity-federation.md) | Identity federation | Trust requirements accepted; mechanism gate open |
 | [0007](0007-versioned-contracts.md) | Versioned contracts | Direction accepted; exact evolution rules open |
 | [0008](0008-read-only-policy.md) | Read-only initial policy | Accepted direction |
-| [0009](0009-dependencies-and-toolchain.md) | Dependencies and toolchain | Principles accepted; versions open |
+| [0009](0009-dependencies-and-toolchain.md) | Dependencies and toolchain | Scaffold pins selected; Grafana compatibility and release gates open |
 | [0010](0010-licensing.md) | Licensing | Apache-2.0 repository license; distribution review open |
 
 ## Status vocabulary

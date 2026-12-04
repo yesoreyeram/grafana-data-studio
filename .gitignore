@@ -1,0 +1,7 @@
+.env
+.mise.local.toml
+node_modules/
+web/node_modules/
+web/dist/
+dist/
+coverage/
