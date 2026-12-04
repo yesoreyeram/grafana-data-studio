@@ -8,7 +8,7 @@ Capabilities are consumed by Studio, CLI, MCP, and Grafana integrations. Unversi
 
 ## Decision
 
-Publish immutable, versioned typed operation contracts with explicit input, output, and execution semantics. Use JSON Schema and OpenAPI where applicable. Validate all invocation input and bounded output against the selected contract version. Preserve native SQL/PromQL only within reviewed, read-only semantics.
+Publish immutable, versioned typed operation contracts with explicit input, output, and execution semantics. Contracts are tenant-private by default; publication does not make a contract public. Authorize each read, publish, and export action, including recipient/scope for sharing; redact sensitive fields and audit the actor, version, and recipient. Use JSON Schema and OpenAPI where applicable. Validate all invocation input and bounded output against the selected contract version. Preserve native SQL/PromQL only within reviewed, read-only semantics.
 
 ## Alternatives
 
@@ -18,4 +18,4 @@ Publish immutable, versioned typed operation contracts with explicit input, outp
 
 ## Consequences and gates
 
-Decide schema dialect/version, compatibility policy, deprecation, error model, pagination/partial-result representation, and API versioning before publishing contracts. Add compatibility tests for older supported contracts and rejection of malformed or unsupported versions.
+Decide schema dialect/version, compatibility policy, deprecation, error model, pagination/partial-result representation, API versioning, and publication/export authorization before publishing contracts. Add compatibility tests for older supported contracts and rejection of malformed or unsupported versions, unauthorized cross-tenant publication/export, and sensitive-field leakage.

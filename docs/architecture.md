@@ -3,7 +3,7 @@
 **Status:** Approved architectural direction; implementation and technical gates remain open.
 
 **Scope:** M0 foundation for [issue #3](https://github.com/yesoreyeram/grafana-data-studio/issues/3), following the decisions approved in [epic #2](https://github.com/yesoreyeram/grafana-data-studio/issues/2).
-**Security posture:** No production-readiness claim. This document describes constraints and verification required before implementation.
+**Security posture:** No production-readiness claim. This document describes constraints and verification required before implementation. Compatibility verification and technical decisions remain gated as listed below.
 
 ## Goals and non-goals
 
@@ -64,53 +64,201 @@ flowchart LR
 
 The app backend is not the platform runtime. Each Grafana plugin package has at most its own backend executable; do not bundle a second platform daemon as a nested data source backend. The platform API is deployed independently. The app backend uses Grafana's supported resource-call interface to make server-side requests and must not become an alternate policy or execution engine.
 
-## Request sequence
+### Logical modules and deployables
+
+Logical modules are not separate deployables. The kernel, policy, contract validation, provider adapters, and API are packages/modules in one standalone service. Only the Grafana app backend executable, standalone platform executable, and supporting infrastructure are separate runtime components.
+
+```mermaid
+flowchart LR
+  subgraph Plugin["Grafana app plugin package"]
+    UI[Browser UI]
+    Bridge[One app backend executable\nCallResource adapter]
+    UI --> Bridge
+  end
+  subgraph Service["Standalone platform executable"]
+    API[HTTP API]
+    IAM[Identity and authorization module]
+    Kernel[Discovery and execution kernel]
+    Contracts[Contract validation module]
+    HTTP[HTTP/OpenAPI adapter]
+    SQL[PostgreSQL adapter]
+    API --> IAM --> Kernel
+    Kernel --> Contracts
+    Kernel --> HTTP
+    Kernel --> SQL
+  end
+  Registry[(Proposed PostgreSQL registry per issue 8)]
+  Vault[(External secret provider)]
+  Target[Authorized external targets]
+  CLI[CLI / optional MCP gateway]
+  Bridge -->|authenticated API| API
+  CLI --> API
+  Kernel --> Registry
+  Kernel --> Vault
+  HTTP --> Target
+  SQL --> Target
+```
+
+The diagram shows trust paths and package boundaries, not selected products or implemented wiring. The app backend's bootstrap credential authenticates the bridge to the platform; it is not a provider credential and does not authorize arbitrary provider access. A separate data source, if added, is separately packaged and calls the same platform API.
+
+## Authorization and request sequences
+
+All management and execution paths start by authenticating the actor and deriving tenant scope from trusted identity. Requests fail closed if authentication, tenant derivation, object authorization, policy, or secret resolution fails. Never substitute a browser-supplied tenant ID, caller-selected secret reference, ambient platform privilege, or cached authorization decision. Load only metadata needed for the requested operation. Authorize the actor, tenant, connection, resource, capability, immutable contract version, and any dependencies before validating the execution plan. Validate the destination and current budgets before resolving any provider credential. Re-check revocation immediately before secret resolution and execution; in-flight revocation/cancellation semantics must be defined and tested. Identity and scheduled-caller mechanisms remain open gates; this is a required order of operations, not a chosen protocol.
+
+### Management and connection metadata
+
+```mermaid
+sequenceDiagram
+  actor Admin
+  participant UI as Studio UI
+  participant Bridge as App bridge
+  participant API as Platform API
+  participant IAM as Identity and authorization
+  participant Registry
+  Admin->>UI: Manage connection / metadata
+  UI->>Bridge: Request (no provider credential)
+  Bridge->>API: TLS request + bridge authentication
+  API->>IAM: Authenticate actor; derive tenant
+  IAM-->>API: Trusted actor and tenant
+  API->>Registry: Load minimal tenant-scoped metadata
+  Registry-->>API: Scoped record
+  API->>IAM: Authorize manage on connection/dependencies
+  IAM-->>API: Allow or deny
+  API->>API: Validate change and policy
+  API->>Registry: Commit metadata only
+  API->>API: Emit redacted audit event
+  API-->>UI: Redacted status (never credentials)
+```
+
+### Credential provision, rotation, and revocation
+
+Provisioning and rotation are write-only operations, distinct from secret retrieval and execution. The browser submits a credential only to the authenticated bridge over TLS, with no browser storage or persistence; the UI clears the transient input after submission. The bridge sends it over authenticated TLS to the platform API. The API separately authorizes `credential:write` or `credential:revoke`, and the secret provider records an audit event without secret values. Responses contain only operation status and an opaque external secret reference, never secret material. Do not echo, read back, export, or store provider credentials in app settings, the registry, browser storage, logs, traces, errors, or audit payloads. The bridge's bootstrap credential is separately scoped to bridge authentication and must never be treated as a provider credential. Secret reads are service-side, short-lived, tenant/connection/operation-scoped resolutions after authorization; discovery and health checks may resolve credentials when their provider requires them.
+
+### Discovery and health check
+
+Authenticate and derive tenant; load minimal connection metadata; authorize discovery/health on the connection and requested resource scope; validate destination and time/byte/page/concurrency budgets; re-check revocation; resolve a scoped provider secret only if required; execute a bounded read-only provider operation; return minimized/redacted metadata and emit an audit event. Failure at any step is closed, with no fallback to another tenant or ambient credentials.
 
 ```mermaid
 sequenceDiagram
   actor User
-  participant UI as Studio UI
-  participant Bridge as Grafana app backend
-  participant API as Standalone API
-  participant Auth as Identity and authorization
-  participant Store as Registry / secret provider
-  participant Adapter as Provider adapter
-  participant Target as External system
-
-  User->>UI: Manage connection / inspect / preview
-  UI->>Bridge: CallResource request (no secret)
-  Bridge->>API: Request with server-verified identity context
-  API->>Auth: Authenticate actor; resolve tenant from trusted context
-  Auth-->>API: Authorized actor, tenant, action
-  API->>Store: Load tenant-scoped connection and secret reference
-  Store-->>API: Connection metadata and scoped secret handle
-  API->>Adapter: Execute typed, bounded operation
-  Adapter->>Target: TLS request / read-only database query
-  Target-->>Adapter: Bounded response
-  Adapter-->>API: Result and provenance
-  API-->>Bridge: Redacted result
-  Bridge-->>UI: Response
-  UI-->>User: Result / trace metadata
+  participant API as Platform API
+  participant IAM as Identity and authorization
+  participant Registry
+  participant Policy
+  participant Vault as Secret provider
+  participant Adapter as Discovery/health adapter
+  participant Target as External target
+  User->>API: Discover or health check (connection/resource scope)
+  API->>IAM: Authenticate actor; derive trusted tenant
+  IAM-->>API: Actor and tenant
+  API->>Registry: Load minimal connection/resource metadata
+  Registry-->>API: Scoped metadata
+  API->>IAM: Authorize discovery/health on connection and resource
+  IAM-->>API: Allow or deny
+  API->>Policy: Validate destination, scope and budgets
+  Policy-->>API: Approved constrained plan
+  API->>IAM: Re-check grants and revocation
+  IAM-->>API: Current authorization or deny
+  opt Provider requires authentication
+    API->>Vault: Resolve discovery/health-scoped secret
+    Vault-->>API: Short-lived secret material
+  end
+  API->>Adapter: Execute bounded read-only discovery/health
+  Adapter->>Target: TLS / destination-policy-enforced connection
+  Target-->>Adapter: Bounded metadata or health result
+  Adapter-->>API: Minimized result and provenance
+  API->>API: Redact and audit
+  API-->>User: Authorized bounded response
 ```
 
-Identity federation and how Grafana identity reaches the standalone API are unresolved design gates. The sequence is a required trust property, not a claim that a particular header, token exchange, or Grafana internal API is available. The API must reject caller-supplied tenant identifiers as proof of tenancy.
+### Preview
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant API as Platform API
+  participant IAM as Identity and authorization
+  participant Registry
+  participant Policy
+  participant Vault as Secret provider
+  participant Adapter as Provider adapter
+  participant Target as External target
+  User->>API: Preview (draft contract version, resource, parameters)
+  API->>IAM: Authenticate actor; derive trusted tenant
+  IAM-->>API: Actor and tenant
+  API->>Registry: Load minimal scoped connection/resource/capability/version/dependencies
+  Registry-->>API: Immutable scoped metadata
+  API->>IAM: Authorize preview on each object and dependency
+  IAM-->>API: Allow or deny
+  API->>Policy: Validate invocation, plan, destination and current budgets
+  Policy-->>API: Approved constrained plan
+  API->>IAM: Re-check grants and revocation
+  IAM-->>API: Current authorization or deny
+  API->>Vault: Resolve scoped secret reference (only if required)
+  Vault-->>API: Short-lived secret material
+  API->>Adapter: Execute bounded read-only preview
+  Adapter->>Target: TLS / destination-policy-enforced connection
+  Target-->>Adapter: Bounded result
+  Adapter-->>API: Result and provenance
+  API->>API: Redact, audit and emit tenant-scoped diagnostics
+  API-->>User: Authorized redacted preview
+```
+
+### Published execution
+
+```mermaid
+sequenceDiagram
+  actor Caller
+  participant API as Platform API
+  participant IAM as Identity and authorization
+  participant Registry
+  participant Policy
+  participant Vault as Secret provider
+  participant Adapter as Provider adapter
+  participant Target as External target
+  Caller->>API: Execute exact published version, resource and parameters
+  API->>IAM: Authenticate caller; derive trusted tenant
+  IAM-->>API: Actor/service identity and tenant
+  API->>Registry: Load minimal scoped connection/resource/capability/version/dependencies
+  Registry-->>API: Immutable published metadata
+  API->>IAM: Authorize execute on each object and dependency
+  IAM-->>API: Allow or deny
+  API->>Policy: Validate invocation, plan, destination and budgets
+  Policy-->>API: Approved constrained plan
+  API->>IAM: Re-check grants and revocation
+  IAM-->>API: Current authorization or deny
+  API->>Vault: Resolve execution-scoped secret reference (only if required)
+  Vault-->>API: Short-lived secret material
+  API->>Adapter: Execute bounded read-only operation
+  Adapter->>Target: TLS / destination-policy-enforced connection
+  Target-->>Adapter: Bounded result
+  Adapter-->>API: Result and provenance
+  API->>API: Redact, audit and emit tenant-scoped diagnostics
+  API-->>Caller: Authorized redacted execution result
+```
+
+Preview and published execution share policy enforcement; preview is not a lower-privilege bypass. A published capability remains tenant-private by default. Published execution is authorized against its exact immutable version and its dependencies at invocation time. Do not reveal whether unauthorized tenant objects or versions exist. Define and test revocation behavior for both not-yet-started and in-flight work before implementation.
 
 ## Trust boundaries and data flows
 
 | Boundary | Data crossing it | Required controls |
 | --- | --- | --- |
-| Browser ↔ Grafana | UI input, management requests, result previews | Browser receives no provider credentials or secret values. Apply Grafana authorization and CSRF protections supported by the selected interface. |
-| Grafana ↔ standalone API | Actor context, tenant scope, management/execution request, bounded result | Authenticate service-to-service traffic; establish identity through a supported, validated mechanism; authorize each object/action in the API. Do not trust arbitrary forwarded identity or tenant headers. |
-| Platform ↔ registry / secret provider | Tenant-scoped metadata, secret references/handles | Separate metadata from secret material; enforce tenant scoping at read and write; encrypt durable data and protect provider access. Backend selection is gated by ADR-0004/0005. |
-| Platform ↔ external provider | Destination, operation, provider credential, result | Egress restrictions; SSRF-safe resolution and dialing; TLS verification; least privilege; read-only SQL; strict time, byte, row, and concurrency budgets. |
+| Browser ↔ Grafana | UI input, management requests, result previews; transient write-only credential submission when explicitly authorized | Browser receives no credential readback or provider secret after submission and must not persist input. Apply Grafana authorization and CSRF protections supported by the selected interface. |
+| Grafana ↔ standalone API | Bridge bootstrap authentication, user context, management/execution request, bounded result | Authenticated TLS; keep bootstrap credential distinct from provider credentials; establish identity only through a supported, validated mechanism; authorize each object/action in the API. Do not trust arbitrary forwarded identity or tenant headers. |
+| Platform ↔ registry | Tenant-scoped metadata, references, internal URLs, SQL, schemas, caches | Tenant-scope every query and cache key; encrypt durable metadata; authorize access; use private-by-default publication; never store secret values. |
+| Platform ↔ secret provider | Write-only provisioning/rotation/revocation; narrowly scoped read resolution | Authenticated TLS, separate write/read permissions and audit, opaque references, least-privilege service identity, no readback to browser or logs. |
+| Platform ↔ external providers | Destinations, operation, scoped credentials, results | Apply egress policy at actual dial to **all** network adapters, including PostgreSQL; SSRF-safe resolution; TLS verification; least privilege; explicit operation allowlists; strict time, byte, row, and concurrency budgets. |
+| Platform ↔ telemetry | Logs, traces, metrics, errors, execution diagnostics | Minimize and redact tenant data, URLs, SQL, schemas, results, identities, secret references, and credentials; tenant-scope access and retention; no high-cardinality or sensitive labels. |
+| Platform ↔ backup/export recipient | Registry snapshots, tenant-approved exports | Encrypt and access-control backups; do not include secret values; authorize every export/publication; preserve tenant isolation and redaction; audit recipient, scope, and actor. |
+| Administrators / CI ↔ source and artifacts | Source, dependencies, build credentials, packages | Least-privilege admin roles and CI permissions; pin reviewed dependencies/actions; no secrets on untrusted PRs; scan, sign, and control artifact publication. |
 | Optional AI authoring ↔ metadata/results | Untrusted names, descriptions, schemas, provider output | Treat all provider text as data, never instructions. AI cannot choose authority, bypass authorization, or directly execute operations. AI is not required for execution. |
 
 ### Data classification
 
-* **Public/configuration:** connector schemas and published capability contracts.
-* **Tenant metadata:** connection settings, resource identifiers and discovery provenance; isolate by tenant and apply object-level authorization.
-* **Sensitive:** provider credentials and identity tokens; store only in the independently selected secret provider, never in app configuration, browser state, logs, traces, or exports.
-* **Potentially sensitive output:** query results, provider errors, and resource metadata; minimize, bound, redact, and apply tenant access controls.
+* **Public platform material:** connector implementation/schema that contains no tenant data. This does not make a connection or capability public.
+* **Tenant-private by default:** drafts and published contracts, connection settings, internal URLs, SQL/query text, resource/schema metadata, discovery provenance, cache entries/keys, errors, execution diagnostics, and query results. Apply object-level authorization, tenant-scoped persistence/cache/telemetry, minimization, and redaction.
+* **Restricted secrets:** provider credentials, bridge bootstrap credentials, identity tokens, and secret-provider responses. Never persist in app config, registry, browser state/storage, logs, traces, errors, exports, or responses. Resolve only in service memory after authorization and clear/release promptly.
+* **Explicitly shared/exported data:** publication beyond the owning tenant or export to a recipient is an explicit, separately authorized action with scope, redaction, audit, and recipient controls. No contract is public merely because it is published or versioned.
 
 ## Domain model
 
@@ -128,9 +276,9 @@ Identity federation and how Grafana identity reaches the standalone API are unre
 
 ## Deployment topology
 
-The initial topology is one modular Go service, not microservices, deployed separately from Grafana. A Grafana app plugin provides management and preview through its supported backend resource-call path. CLI and future MCP clients use the standalone API. The optional native data source compatibility adapter is a separate plugin package and talks to the same API; it does not duplicate kernel logic.
+The initial topology is one modular Go service, not microservices, deployed separately from Grafana. A Grafana app plugin provides management and preview through its supported backend resource-call path. CLI and future MCP clients use the standalone API. The optional native data source compatibility adapter is a separate plugin package and talks to the same API; it does not duplicate kernel logic. Logical package/module structure and deployable boundaries are shown in the diagram above.
 
-The service uses a durable, tenant-aware registry and an independent secret provider. Their concrete products, local-development mode, backup/restore, and high-availability topology are open decisions. No claim is made that SQLite or PostgreSQL is selected for registry persistence. Network policy should limit service egress to configured destinations and required identity/storage services. Production deployment, availability, and recovery targets require an explicit failure model and evidence before production claims.
+The parent issue #8 prescribes PostgreSQL migrations, transactional CRUD, tenant-scoped keys, and persistence across restarts. ADR-0004 now proposes aligning with PostgreSQL for the durable registry, pending explicit owner review; local-development mode, backup/restore, and high-availability topology still need design. Until #9's identity and tenant authorization invariants are reviewed, no registry schema or persistence implementation should be treated as approved. Network policy must limit service egress to configured destinations and required identity/storage services.
 
 ## Resource and execution limits
 
@@ -138,18 +286,22 @@ The parent epic proposes initial budgets of a 10-second default and 60-second ma
 
 ## Threat model
 
-All risks below are high-priority design risks. Verification rows are required tests, not tests already implemented. Owners are accountable engineering roles; assign named owners when implementation work is planned.
+All risks below are high-priority design risks. Verification rows are required tests, not tests already implemented. Stable `SEC-*`, `RQ-*`, and `GATE-*` identifiers are used in the verification and ownership tables below. Owners are accountable engineering roles; assign named owners when implementation work is planned.
 
-| Risk | Mitigation required | Required verification / test owner |
+| ID / risk | Mitigation required | Required verification / test owner |
 | --- | --- | --- |
-| SSRF and DNS rebinding | Validate scheme, host, port, and resolved addresses against explicit destination policy; enforce policy at actual dial; account for IPv4/IPv6 and mapped addresses; disable redirects by default or revalidate every hop; restrict egress; never permit metadata/link-local destinations by default. | Unit tests for address parsing and allow/deny rules; integration test where DNS changes between validation and dial; redirect-to-private and IPv6 cases. **Owner:** Runtime/network security. |
-| Tenant escape | Derive tenant from authenticated context; deny by default; authorize every connection/resource/capability/invocation; tenant-scope registry queries, cache keys, secret handles, and traces. | Cross-tenant negative tests for list/read/update/discovery/execute, cache collisions, and secret resolution. **Owner:** Identity and storage. |
-| Confused deputy | Bind actor, tenant, action, connection, and credential reference; do not use ambient platform credentials on a caller's behalf; re-check authorization at execution time; constrain bridge permissions. | Tests for forged tenant/actor headers, mismatched connection and secret ownership, and replayed/stale identity context. **Owner:** Identity and API. |
-| Credential exfiltration | Keep credentials out of browser, app settings, registry records, contracts, logs, traces, errors, and exports; resolve secret references only at execution; use TLS and provider-specific least privilege; redact by default. | Canary-secret tests over responses/logging/traces; authorization tests for secret handles; export and error-path review. **Owner:** Secret storage and observability. |
-| Prompt injection | Do not use AI in execution or authorization; treat resource metadata, descriptions, schemas, and results as untrusted data; validate all authoring output against contracts and require explicit publication/review. | Injection fixtures in metadata/results; assert no operation or permission changes and schema validation rejects unsafe generated contracts. **Owner:** Product security / authoring. |
-| SQL side effects | Use dedicated least-privilege read-only database identities and read-only transactions where supported; allow only reviewed read operations; enforce statement/transaction timeouts and row/byte limits; parser checks are defense-in-depth, not the sole control. | Integration tests against a disposable database prove writes/DDL/multiple statements are denied and data is unchanged; cancellation and limit tests. **Owner:** PostgreSQL adapter. |
-| Denial of service | Bound request rates, concurrency, execution time, decoded bytes, rows, pages, and in-flight work; cancel promptly; use bounded queues; avoid unsafe automatic retries. | Load/negative tests for oversized, slow, paginated, and concurrent responses; cancellation and resource-budget assertions. **Owner:** Runtime/reliability. |
-| Supply-chain compromise | Pin dependencies and CI actions; maintain lockfiles/checksums; review licenses and vulnerability advisories; scan secrets; produce reproducible builds and later signed artifacts/SBOM before release. | Dependency/license/secret scans, pinned-action check, clean build, and release-artifact verification. **Owner:** Build/release engineering. |
+| SEC-01 SSRF and DNS rebinding | Validate scheme, host, port, and resolved addresses against explicit destination policy; enforce policy at actual dial for HTTP and SQL; account for IPv4/IPv6 and mapped addresses; disable redirects by default or revalidate each hop; restrict network egress; deny metadata/link-local destinations by default. | Address allow/deny unit tests; DNS change between validation and dial; redirect-to-private and IPv6 tests; equivalent PostgreSQL dial-policy tests. **Owner:** Runtime/network security (#10, #12). |
+| SEC-02 Tenant escape | Derive tenant from authenticated context; deny by default; authorize every object/dependency; tenant-scope registry queries, caches, secret references, telemetry, backups, and exports. | Cross-tenant negative tests for list/read/update/discovery/health/preview/execute, guessed IDs, cache collisions, schema/SQL/internal URLs, errors/diagnostics, secret resolution, and export. **Owner:** Identity and storage (#8, #9). |
+| SEC-03 Confused deputy | Bind actor, tenant, action, connection, dependencies, and secret operation; never use ambient platform credentials on caller's behalf; re-check grants/revocation immediately before secret resolution and execution; constrain bridge bootstrap authority. | Forged tenant/actor, mismatched connection/secret, stale/revoked access, replay, and over-privileged bridge tests. **Owner:** Identity/API (#9, #14). |
+| SEC-04 Credential lifecycle and exfiltration | TLS for provisioning and resolution; write-only provision/rotate/revoke path with no echo/readback/browser persistence; separate write/read authorization and audit; distinguish bridge bootstrap from provider credentials; resolve short-lived scoped references only after authorization; redact by default. | Canary-secret tests over UI/browser storage/network responses, app config, registry, logs, traces, errors, audit, exports and backups; assert scoped discovery/health resolution and rotation/revocation; audit records contain no values. **Owner:** Secret storage and identity (#8, #9, #14). |
+| SEC-05 Prompt injection | AI is not in execution or authorization; treat resource metadata, descriptions, schemas, errors, and results as untrusted data; validate authoring output and require explicit authorized publication. | Injection fixtures; assert no permission/operation change; validate malformed or unsafe generated contracts are rejected. **Owner:** Product security / authoring (#20). |
+| SEC-06 SQL and HTTP side effects | Do not equate HTTP GET with safety. Permit only reviewed, explicitly allowlisted HTTP operations; constrain methods, destinations, redirects, and side-effect semantics. For PostgreSQL require least-privilege upstream roles and read-only transactions where supported, allowlisted query forms, conservative function policy, one statement, and strict budgets. SQL read-only mode is not proof that functions or external effects are harmless. | HTTP method/redirect and unexpected-side-effect tests. Disposable PostgreSQL tests for writes, DDL, data-modifying CTEs, multiple statements, disallowed/volatile or external-effect functions, privilege escalation, cancellation, and unchanged fixtures. Record residual risk that privileged or misclassified upstream functions may cause external effects; exclude unknown functions and require owner review for allowlist changes. **Owner:** HTTP and PostgreSQL adapters (#10, #12). |
+| SEC-07 Denial of service | Bound request rates, concurrency, execution time, decoded bytes, rows, pages, cache size, and in-flight work; cancel promptly; use bounded queues; avoid unsafe retries. | Slow/oversized/paginated/concurrent responses, cache exhaustion, cancellation, and exact budget tests. **Owner:** Runtime/reliability (#10, #19). |
+| SEC-08 Supply-chain compromise | Pin dependencies and CI actions; least-privilege CI; protect build/release credentials; do not expose secrets to untrusted PRs; review dependency licenses/advisories; reproducible builds and signed artifacts/SBOM before release. | Dependency/license/secret scans, pinned-action and permission checks, untrusted-PR secret test, reproducible build and artifact verification. **Owner:** Build/release engineering (#4, #21). |
+| SEC-09 Backup and restore exposure | Encrypt backups, restrict and audit access, separate keys, exclude secret values, retain tenant boundaries, and verify restore process does not broaden access. | Restore integration tests with two tenants and canary values; backup access and encryption review. **Owner:** Storage operations (#8). |
+| SEC-10 Telemetry and diagnostics leakage | Minimize and redact URL/query strings, SQL, schema, errors, identities, results, tenant IDs, and secret references; restrict telemetry readers and retention. | Canary data in all error, log, trace, metric, and cancellation paths; assert redaction and tenant authorization. **Owner:** Observability (#19). |
+| SEC-11 Unauthorized publication/export | Default contracts to tenant-private; require separate authorization and explicit scope for cross-tenant publication/export; redact sensitive fields; audit actor, recipient, and version. | Negative tests for unauthorized publish/export, guessed version, recipient mismatch, sensitive-field redaction, and revocation. **Owner:** Identity and API (#9, #13, #14). |
+| SEC-12 Administrative/CI compromise | Separate repository/admin/deployment roles; review protected changes; minimize workflow token permissions; pin actions; control deployment and secret-provider administration. | Permission review, workflow policy checks, protected-branch and release approval evidence; simulated unauthorized deployment denied. **Owner:** Build/release and platform operations (#4, #21). |
 
 ## Grafana compatibility and packaging spike
 
@@ -160,24 +312,40 @@ All risks below are high-priority design risks. Verification rows are required t
 * A plugin-tools generator test references `grafana-plugin-sdk-go v0.285.0`: [test at the same commit](https://github.com/grafana/plugin-tools/blob/89ce9f3147f179042ec47388c3afb788df4af3ab/packages/create-plugin/src/codemods/utils.goMod.test.ts). This is a candidate observed in the generator, not a selected or Grafana-version-validated pin.
 * The SDK defines `backend.CallResourceHandler`: [SDK source at commit `8563694`](https://github.com/grafana/grafana-plugin-sdk-go/blob/8563694e04687b2c94eb268992c089a902a18e7a/backend/resource.go).
 
-This confirms a supported app-backend/resource-call surface and executable metadata exist in the public tooling. It does **not** prove a specific Grafana minimum version, a compatible SDK pin, or a runnable end-to-end package for this product. The repository has no plugin scaffold or Grafana target to build against. Before implementation, create a disposable compatibility spike against the selected minimum and current supported Grafana versions: generate an app with the official tool, pin the SDK, build and launch its one backend executable, exercise a `CallResource` endpoint, package/install it, and verify an authenticated request to a separately running standalone API. Record exact tool, Grafana, SDK, and packaging versions and negative identity/authorization results. Do not rely on Grafana internal APIs or nested plugin backends. This is a blocking gate for the plugin integration, not permission to bypass security review.
+This confirms public interface/source evidence only; it does **not** prove a specific Grafana minimum version, compatible SDK pin, or runnable end-to-end package for this product. No executable build/install/CallResource spike has been completed. The owner is asked to approve deferring that spike to [#4](https://github.com/yesoreyeram/grafana-data-studio/issues/4) for a reproducible app/backend build and [#14](https://github.com/yesoreyeram/grafana-data-studio/issues/14) for install, authenticated CallResource, and denied/expired-identity tests. #4/#14 must record exact tool, Grafana, SDK, and packaging versions and reproducible evidence. This is a proposed dependency, not an accepted change to those issues; obtain owner approval before closing #3. Do not rely on Grafana internal APIs or nested plugin backends. Until the gate passes, compatibility is unverified.
 
 ## Requirements-to-verification map
 
-| Requirement | Design location | Verification before implementation is accepted |
-| --- | --- | --- |
-| Independent runtime; app bridge; optional data source | ADR-0001/0002; containers and topology | Compatibility spike above; install app package; verify bridge cannot execute outside API policy. |
-| Resource/capability separation and initial providers | ADR-0003; domain model | Contract/unit tests proving distinct IDs, typed validation, HTTP/OpenAPI and PostgreSQL discovery/execution paths. |
-| Dedicated registry and separate secrets | ADR-0004/0005 | Tenant-isolation, encryption, backup/restore, secret redaction, and rotation tests for selected providers. |
-| Identity federation and per-object authorization | ADR-0006; trust boundaries | Forged/missing/stale identity and cross-tenant negative tests; document selected identity flow before route implementation. |
-| Versioned contracts | ADR-0007 | Schema compatibility tests for accepted/rejected versions and malformed inputs. |
-| Read-only initial capabilities | ADR-0008 | Provider integration tests verify writes/side effects are rejected and read-only identity is enforced. |
-| Dependency, license, and artifact policy | ADR-0009/0010 | Dependency/license/secret scans, reproducible build, and documented distribution/license review. |
-| Threat mitigations | Threat model table | Implement every listed test before claiming the corresponding risk addressed; assign named owner in implementation PR. |
+| Requirement ID | Requirement | Design location | Verification ID and required evidence |
+| --- | --- | --- | --- |
+| RQ-01 | Standalone runtime; thin app bridge; optional separately packaged data source | ADR-0001/0002; deployment diagrams | GATE-01: generated backend build/install and authenticated CallResource test; SEC-03 bridge privilege-negative test. |
+| RQ-02 | Resources and capabilities remain separate; initial HTTP/OpenAPI and PostgreSQL providers | ADR-0003; domain model | TST-01: contract/unit tests for distinct IDs and typed validation; provider discovery/execution integration tests. |
+| RQ-03 | Durable tenant-scoped registry; private metadata; no secret values in records | ADR-0004/0005; classification | SEC-02/09: guessed-ID tenant negatives, persistence, encryption, cache isolation, backup/restore. |
+| RQ-04 | Write-only provider credential lifecycle; separate bridge bootstrap auth | ADR-0005; credential flow | SEC-04: no-echo/no-browser-persistence, scoped read, rotation/revocation, canary-redaction, distinct authorization/audit. |
+| RQ-05 | Trusted identity and per-object authorization before secret resolution | ADR-0006; authorization sequences | SEC-02/03/04: forged/missing/revoked identity, cross-tenant, object/dependency, secret-resolution order, fail-closed tests. |
+| RQ-06 | Tenant-private immutable versioned contracts; explicit publication/export authorization | ADR-0007; data classification | SEC-11/TST-02: schema/version compatibility, unauthorized publication/export, redaction and recipient-scope tests. |
+| RQ-07 | Initial operations are read-only by reviewed allowlist and upstream least privilege | ADR-0008; SEC-06 | TST-03: HTTP side-effect negatives; PostgreSQL write/DDL/CTE/multi-statement/function negatives and unchanged fixtures. |
+| RQ-08 | Every network adapter, including SQL, enforces destination policy | Threat model SEC-01 | TST-04: dial-time DNS/redirect/private-address cases for HTTP and PostgreSQL; egress-policy evidence. |
+| RQ-09 | Bounded operations, cancellation, redaction, and tenant-scoped telemetry | SEC-07/10; budgets | TST-05: limits/load/cancel tests; canary redaction tests for errors, logs, traces, metrics, and diagnostics. |
+| RQ-10 | Reproducible, reviewed dependencies, licensing, builds, and release | ADR-0009/0010; SEC-08/12 | TST-06: pinned-tool/action review, dependency/license/secret scans, untrusted-PR secret isolation, reproducible build. |
 
 ## Decisions still gated
 
-Do not begin irreversible storage or identity work until ADR-0004/0005/0006 gates are reviewed. Also open: minimum/current Grafana support matrix and signing/distribution, concrete registry and secret provider, trusted identity federation and scheduled-caller semantics, contract evolution rules, private connectivity, API compatibility, and exact compatible dependency/tool versions. Decisions must cite supported public interfaces; no internal Grafana API is assumed.
+The following issue ownership/exit criteria are proposals for human approval, not changes to those issues or evidence of acceptance:
+
+| Gate | Decision / exit criteria | Proposed owner issue(s) | Required approval / dependency |
+| --- | --- | --- | --- |
+| GATE-01 Grafana packaging and identity compatibility | Build and install generated app on selected minimum/current Grafana; exact tool/SDK/Grafana versions; successful CallResource request to separate API; missing, expired, forged identity denied; reproducible commands/results. | #4 (scaffold/build), #14 (install and identity integration) | Explicit owner approval to defer executable spike from #3 to #4/#14 before #3 closes. #14 depends on #9 identity. |
+| GATE-02 Registry technology and tenant invariants | Proposed: align production durable registry with PostgreSQL migrations/transactions already specified in #8. Define tenant keys, auth predicates, audit, backup/restore. | #8; design review in #3 and #9 | Owner approval of ADR-0004 proposal. Review #9 tenant/authorization invariants in parallel with #8 schema design, before #8 persistence implementation. |
+| GATE-03 Identity and authorization mechanism | Select supported identity federation, actor/tenant mapping, revocation, scheduled identity, and access matrix; prove fail-closed behavior before secret resolution. | #9; app validation in #14 | #9 must precede protected registry and execution implementation; no Grafana internal APIs. |
+| GATE-04 Secret provider and lifecycle | Select external secret manager or reviewed envelope encryption with externally managed keys; define write-only provisioning, scoped reads, rotation/revoke, audit, backup and local fixtures. | #8; security boundary in #9 | Approve ADR-0005 provider/lifecycle details before credential implementation. |
+| GATE-05 Read-only provider policy | Specify HTTP operation allowlist and PostgreSQL query/function policy, upstream roles, egress controls, and residual-risk acceptance; pass SEC-06 tests. | #10 HTTP/runtime, #12 PostgreSQL | Security review before enabling provider execution. |
+| GATE-06 Contract evolution and publication | Define schema compatibility/versioning and tenant-private publication/export authorization; pass TST-02. | #7 contracts; #13 publication/CLI | Resolve before publishing externally consumable versions. |
+| GATE-07 Dependency, licensing, and artifact release | Pin compatible toolchain/actions, inventory licenses, define signing/distribution and untrusted-PR protections. | #4, #21 | Complete before release artifacts; no unsupported version claim. |
+
+Proposed sequence to resolve cross-issue tension without changing approved decisions: (1) #3 records tenant, authorization-before-secret, and fail-closed invariants; (2) review #8 PostgreSQL schema design and #9 identity/access design in parallel against those invariants, but #8 does not implement persistence until the identity predicates are agreed; (3) #8 implements durable PostgreSQL registry and secret lifecycle after #7 contracts and the joint design review; (4) #9 proves trusted identity and per-object authorization before #10/#11/#12 execution adapters and #14 app bridge are accepted. This proposal reconciles #8's explicit PostgreSQL plan with ADR-0004 and does not alter the ten approved decisions. Owner approval is still required.
+
+Other open decisions include minimum/current Grafana support matrix, plugin signing/distribution, exact SDK/tool versions, secret-provider selection, identity protocol and scheduled-caller semantics, contract evolution rules, private connectivity, API compatibility, backup topology, and residual PostgreSQL function risk. Cite supported public interfaces; do not assume Grafana internal APIs.
 
 ## Limitations, security impact, and rollback
 

@@ -7,7 +7,7 @@ These records capture the approved architecture direction from [epic #2](https:/
 | [0001](0001-standalone-runtime.md) | Standalone Go runtime | Accepted direction |
 | [0002](0002-grafana-app-bridge.md) | Grafana app bridge and optional data source | Accepted direction |
 | [0003](0003-resources-and-capabilities.md) | Resources and capabilities | Accepted direction |
-| [0004](0004-resource-registry.md) | Dedicated resource registry | Direction accepted; storage gate open |
+| [0004](0004-resource-registry.md) | Dedicated resource registry | PostgreSQL alignment proposed; owner review pending |
 | [0005](0005-secret-storage.md) | Independent secret storage | Direction accepted; provider gate open |
 | [0006](0006-identity-federation.md) | Identity federation | Trust requirements accepted; mechanism gate open |
 | [0007](0007-versioned-contracts.md) | Versioned contracts | Direction accepted; exact evolution rules open |
