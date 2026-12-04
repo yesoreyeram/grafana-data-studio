@@ -1,0 +1,70 @@
+[tools]
+go = "1.27.4"
+node = "24.22.1"
+"npm:pnpm" = "10.34.9"
+
+[tasks.setup]
+description = "Install pinned tools and project dependencies"
+run = ["pnpm install --frozen-lockfile", "go mod download"]
+
+[tasks.dev]
+description = "Build the app package and start the local Compose stack"
+run = "mise run package && docker compose up --build --wait"
+
+[tasks.test]
+description = "Run race-enabled Go tests and frontend checks"
+run = ["go test -race ./...", "pnpm test", "pnpm typecheck"]
+
+[tasks.lint]
+description = "Run Go and frontend linters"
+run = [
+  "test -z \"$(gofmt -l $(find cmd internal -name '*.go'))\"",
+  "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...",
+  "go vet ./...",
+  "pnpm lint"
+]
+
+[tasks.security]
+description = "Scan dependencies and tracked files for known vulnerabilities and secrets"
+run = [
+  "go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...",
+  "pnpm audit --audit-level high",
+  "go run github.com/zricethezav/gitleaks/v8@v8.30.1 dir --no-git --redact ."
+]
+
+[tasks.build]
+description = "Build the platform, mock API and Grafana app"
+run = [
+  "pnpm build",
+  "mkdir -p dist",
+  "go build -trimpath -buildvcs=false -ldflags='-buildid=' -o dist/platform ./cmd/platform",
+  "go build -trimpath -buildvcs=false -ldflags='-buildid=' -o dist/mock-api ./cmd/mock-api",
+  "mkdir -p dist/plugin/img",
+  "cp plugin.json dist/plugin/plugin.json",
+  "cp dist/module.js dist/plugin/module.js",
+  "cp img/logo.svg dist/plugin/img/logo.svg",
+  "grep -q 'define(' dist/module.js",
+  "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags='-buildid=' -o dist/plugin/gpx_yesoreyeram-data-studio-app_linux_amd64 ./cmd/grafana-app"
+]
+
+[tasks.package]
+description = "Create and verify the single-backend Grafana app package"
+run = [
+  "mise run build",
+  "test \"$(find dist/plugin -maxdepth 1 -type f -name 'gpx_*' | wc -l)\" -eq 1",
+  "chmod 0755 dist/plugin dist/plugin/img dist/plugin/gpx_*",
+  "chmod 0644 dist/plugin/plugin.json dist/plugin/module.js dist/plugin/img/logo.svg",
+  "tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -cf dist/data-studio-app.tar -C dist/plugin .",
+  "gzip -n -f dist/data-studio-app.tar"
+]
+
+[tasks.e2e]
+description = "Smoke-test the local Compose services"
+run = """
+trap 'docker compose down' EXIT
+mise run package
+docker compose up --build --wait -d
+test "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/healthz)" = '{"status":"ok"}'
+test "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8081/api/v1/resources)" = "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8081/api/v1/resources)"
+curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/api/health >/dev/null
+"""

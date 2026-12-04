@@ -1,0 +1,6 @@
+.git
+.gitignore
+.mise.local.toml
+**/node_modules
+coverage
+dist
