@@ -5,8 +5,6 @@ services:
       POSTGRES_DB: studio
       POSTGRES_USER: studio
       POSTGRES_HOST_AUTH_METHOD: trust
-    ports:
-      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U studio -d studio"]
       interval: 5s
@@ -56,7 +54,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: yesoreyeram-data-studio-app
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: yesoreyeram-datastudio-app
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
@@ -64,4 +62,11 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
-      - ./dist/plugin:/var/lib/grafana/plugins/yesoreyeram-data-studio-app:ro
+      - ./dist/plugin:/var/lib/grafana/plugins/yesoreyeram-datastudio-app:ro
+      - ./provisioning/plugins:/etc/grafana/provisioning/plugins:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s

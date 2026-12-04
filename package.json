@@ -4,7 +4,7 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "build": "pnpm --filter @data-studio/app build",
-    "lint": "pnpm --filter @data-studio/app lint",
+    "lint": "pnpm --filter @data-studio/app lint && pnpm --filter @data-studio/app validate-plugin",
     "test": "pnpm --filter @data-studio/app test",
     "typecheck": "pnpm --filter @data-studio/app typecheck"
   },

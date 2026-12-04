@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	if err := backend.Manage("yesoreyeram-data-studio-app", backend.ServeOpts{
+	if err := backend.Manage("yesoreyeram-datastudio-app", backend.ServeOpts{
 		CheckHealthHandler:  grafanaapp.HealthHandler{},
 		CallResourceHandler: grafanaapp.ResourceHandler{},
 	}); err != nil {

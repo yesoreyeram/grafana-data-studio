@@ -9,7 +9,7 @@ run = ["pnpm install --frozen-lockfile", "go mod download"]
 
 [tasks.dev]
 description = "Build the app package and start the local Compose stack"
-run = "mise run package && docker compose up --build --wait"
+run = "mise run package && docker compose up --build --wait --force-recreate grafana"
 
 [tasks.test]
 description = "Run race-enabled Go tests and frontend checks"
@@ -29,7 +29,7 @@ description = "Scan dependencies and tracked files for known vulnerabilities and
 run = [
   "go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...",
   "pnpm audit --audit-level high",
-  "go run github.com/zricethezav/gitleaks/v8@v8.30.1 dir --no-git --redact ."
+  "go run github.com/zricethezav/gitleaks/v8@v8.30.1 dir --redact ."
 ]
 
 [tasks.build]
@@ -43,8 +43,8 @@ run = [
   "cp plugin.json dist/plugin/plugin.json",
   "cp dist/module.js dist/plugin/module.js",
   "cp img/logo.svg dist/plugin/img/logo.svg",
-  "grep -q 'define(' dist/module.js",
-  "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags='-buildid=' -o dist/plugin/gpx_yesoreyeram-data-studio-app_linux_amd64 ./cmd/grafana-app"
+  "go run github.com/magefile/mage AppLinuxAMD64",
+  "mv dist/gpx_yesoreyeram-datastudio-app_linux_amd64 dist/plugin/"
 ]
 
 [tasks.package]
@@ -61,10 +61,21 @@ run = [
 [tasks.e2e]
 description = "Smoke-test the local Compose services"
 run = """
-trap 'docker compose down' EXIT
+set -eu
+cleanup() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    docker compose ps
+    docker compose logs --tail=100
+  fi
+  docker compose down --volumes --remove-orphans || true
+  exit "$status"
+}
+trap cleanup EXIT
 mise run package
-docker compose up --build --wait -d
+docker compose up --build --wait --force-recreate -d grafana
 test "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/healthz)" = '{"status":"ok"}'
-test "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8081/api/v1/resources)" = "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8081/api/v1/resources)"
+resources="$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8081/api/v1/resources)"
+test "$resources" = '{"items":[{"id":"sample","name":"Deterministic mock resource"}]}'
 curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/api/health >/dev/null
 """

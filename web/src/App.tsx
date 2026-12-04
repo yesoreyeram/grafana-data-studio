@@ -1,6 +1,6 @@
 export function App() {
   return (
-    <main className="shell" aria-labelledby="page-title">
+    <main className="data-studio-app shell" aria-labelledby="page-title">
       <p className="eyebrow">Grafana app</p>
       <h1 id="page-title">Grafana Data Studio</h1>
       <p className="description">Development shell</p>

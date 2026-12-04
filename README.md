@@ -12,20 +12,20 @@ mise run setup
 mise run dev
 ```
 
-Open Grafana at <http://localhost:3000> and select **Data Studio** from the navigation. The local Grafana administrator account is for development only; change the initial password when prompted. The Compose stack also exposes:
+Open Grafana at <http://localhost:3000>, sign in with the local development administrator account, and select **Data Studio** from the navigation. The local Compose provisioning explicitly enables the app for the default organization; change the initial password when prompted. This only enables the unprotected scaffold shell and does not enable protected routes. The Compose stack also exposes:
 
 | Service | URL | Purpose |
 | --- | --- | --- |
 | Grafana | <http://localhost:3000> | Pinned local app-plugin host |
 | Platform | <http://localhost:8080/healthz> | Unauthenticated scaffold health endpoint only |
 | Mock API | <http://localhost:8081/api/v1/resources> | Fixed deterministic fixture |
-| PostgreSQL | `localhost:5432` | Local PostgreSQL 17 registry-engine placeholder |
+| PostgreSQL | Compose network only | Local PostgreSQL 17 registry-engine placeholder; no host port is published |
 
-Standalone shell preview (not evidence of a Grafana installation or compatibility test):
+Sanitized Grafana 13.3.2 local app-shell smoke. The app is explicitly provisioned and the shell renders with protected routes disabled; this is not minimum/current-version or identity compatibility evidence.
 
-![Grafana Data Studio development shell](https://github.com/user-attachments/assets/380cb045-eaf7-471f-bb33-2fdd09067661)
+![Sanitized Grafana Data Studio app shell](https://github.com/user-attachments/assets/ec6c49a0-c91b-4e06-9e40-63af0a9b568d)
 
-Compose binds host ports to loopback. PostgreSQL uses trust authentication only inside this disposable local stack and is not connected to the platform yet; do not reuse this configuration outside local development. The Grafana container allows this unsigned development plugin only. Neither setting is a production configuration.
+Compose binds published host ports to loopback. PostgreSQL uses trust authentication only inside this disposable local stack and is not connected to the platform yet; its port is not published. Do not reuse this configuration outside local development. The Grafana container allows this unsigned development plugin only. Neither setting is a production configuration.
 
 Stop the stack with `docker compose down`. The development stack has no durable registry or migrations.
 

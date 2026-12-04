@@ -1,6 +1,10 @@
-.git
-.gitignore
-.mise.local.toml
-**/node_modules
-coverage
-dist
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/platform/
+!cmd/platform/**
+!cmd/mock-api/
+!cmd/mock-api/**
+!internal/
+!internal/**

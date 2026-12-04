@@ -13,7 +13,7 @@ export default defineConfig({
     outDir: "../dist",
     emptyOutDir: true,
     rollupOptions: {
-      external: [/^@grafana\//, /^react($|\/)/],
+      external: [/^@grafana\/data$/, /^react($|\/)/],
       output: {
         globals: {
           "@grafana/data": "grafana-data",

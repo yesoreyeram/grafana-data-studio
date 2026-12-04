@@ -5,7 +5,9 @@ FROM ${GO_IMAGE} AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY . .
+COPY cmd/platform ./cmd/platform
+COPY cmd/mock-api ./cmd/mock-api
+COPY internal ./internal
 
 ARG SERVICE=platform
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
