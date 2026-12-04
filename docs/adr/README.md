@@ -19,4 +19,3 @@ These records capture the approved architecture direction from [epic #2](https:/
 
 * **Accepted direction:** approved architecture constraint; a concrete implementation may still need a separate design or security review.
 * **Gate open:** implementation must not assume a choice. Resolve and record it before the dependent work.
-

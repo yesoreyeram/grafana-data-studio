@@ -1,7 +1,8 @@
 # Grafana Data Studio architecture baseline
 
-**Status:** Approved architectural direction; implementation and technical gates remain open.  
-**Scope:** M0 foundation for [issue #3](https://github.com/yesoreyeram/grafana-data-studio/issues/3), following the decisions approved in [epic #2](https://github.com/yesoreyeram/grafana-data-studio/issues/2).  
+**Status:** Approved architectural direction; implementation and technical gates remain open.
+
+**Scope:** M0 foundation for [issue #3](https://github.com/yesoreyeram/grafana-data-studio/issues/3), following the decisions approved in [epic #2](https://github.com/yesoreyeram/grafana-data-studio/issues/2).
 **Security posture:** No production-readiness claim. This document describes constraints and verification required before implementation.
 
 ## Goals and non-goals
