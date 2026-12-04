@@ -18,4 +18,4 @@ Use the app plugin for management and preview. Its backend is a thin trusted ide
 
 ## Consequences and gates
 
-The bridge is security-sensitive and must not be a policy bypass. Verify the supported `CallResource` API, Grafana versions, identity context, package manifest, executable build, installation, and API call in the compatibility spike. The minimum Grafana version and exact package build remain open until that spike passes.
+The bridge is security-sensitive and must not be a policy bypass. The owner approved transferring the executable compatibility spike to #4 (build/package/version evidence) and #14 (installation, authenticated `CallResource` to the independent API, and negative identity tests). No spike has passed and Grafana compatibility remains unverified. The minimum Grafana version and exact package build remain open until both issue gates pass.

@@ -1,13 +1,13 @@
 # Architecture decision records
 
-These records capture the approved architecture direction from [epic #2](https://github.com/yesoreyeram/grafana-data-studio/issues/2) and distinguish it from unresolved implementation decisions. “Accepted direction” does not authorize implementation without the listed security and compatibility gates.
+These records capture architecture decisions approved in [epic #2](https://github.com/yesoreyeram/grafana-data-studio/issues/2). “Accepted direction” does not authorize implementation without the listed security and compatibility gates. Approved choices and implementation/verification status are tracked separately.
 
 | ADR | Topic | Status |
 | --- | --- | --- |
 | [0001](0001-standalone-runtime.md) | Standalone Go runtime | Accepted direction |
-| [0002](0002-grafana-app-bridge.md) | Grafana app bridge and optional data source | Accepted direction |
+| [0002](0002-grafana-app-bridge.md) | Grafana app bridge and optional data source | Accepted direction; executable verification transferred to #4/#14 |
 | [0003](0003-resources-and-capabilities.md) | Resources and capabilities | Accepted direction |
-| [0004](0004-resource-registry.md) | Dedicated resource registry | PostgreSQL alignment proposed; owner review pending |
+| [0004](0004-resource-registry.md) | Dedicated resource registry | Accepted: PostgreSQL local Compose and production; implementation gates remain |
 | [0005](0005-secret-storage.md) | Independent secret storage | Direction accepted; provider gate open |
 | [0006](0006-identity-federation.md) | Identity federation | Trust requirements accepted; mechanism gate open |
 | [0007](0007-versioned-contracts.md) | Versioned contracts | Direction accepted; exact evolution rules open |
