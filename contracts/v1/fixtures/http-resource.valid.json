@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0",
+  "id": "orders-api",
+  "tenantId": "tenant-a",
+  "connectionId": "conn-http",
+  "provider": "http",
+  "name": "Orders API",
+  "revision": 1,
+  "provenance": {
+    "discoveredAt": "2026-12-05T00:00:00Z",
+    "source": "discovery"
+  }
+}
