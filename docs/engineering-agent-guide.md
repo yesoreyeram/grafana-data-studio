@@ -3,7 +3,7 @@
 Status: initial delivery for #5; not a completed agent evaluation.
 
 ## Onboarding
-Read AGENTS.md, docs/architecture.md, the relevant ADR and issue acceptance criteria. Run mise run setup, lint, test, scan and package using the pinned tools (inspect mise.toml for exact task names). Record the tested commit and actual outputs. Work on an isolated branch; never merge or deploy.
+Read AGENTS.md, docs/architecture.md, the relevant ADR and issue acceptance criteria. Run mise run setup, lint, test, security and package using the pinned tools (inspect mise.toml for exact task names). Record the tested commit and actual outputs. Work on an isolated branch; never merge or deploy.
 
 ## Roles and handoffs
 | Role | Input | Output | Authority |
