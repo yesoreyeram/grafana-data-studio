@@ -17,6 +17,10 @@ Use JSON Schema 2020-12 with a pinned schema identifier per version, closed obje
 
 Tenant scope in stored metadata is not caller authority. Derive scope from verified identity; never accept tenant claims from invocation parameters. Keep credentials and secret references out of public wire objects. Published revisions are immutable. Reject unknown fields, incompatible type changes and unsupported versions. Define bounded bytes, nesting and collection sizes before decoding; reject duplicate keys and trailing JSON. Do not use floating point for arbitrary SQL decimals; represent exact decimals as strings with explicit logical type. Distinguish null from missing. Timestamps use RFC3339 UTC; units explicit. Cursors opaque and scope-bound.
 
+## Mandatory validator profile
+
+Both Go and TypeScript validators MUST enable JSON Schema 2020-12 format assertions explicitly; annotation-only validation is not conformant. Validate `date-time` as RFC3339 and require the schema's uppercase `Z` suffix. Fail closed if the validator cannot assert formats. Do not substitute a suffix check for calendar/time validation. Run every shared `*.valid.json` and `*.invalid.json` fixture against both validators, including `malformed-timestamp.invalid.json`; a validator that accepts that fixture must fail CI. Add calendar-invalid and offset cases to the parity suite. This profile does not establish caller identity or authorize tenant access.
+
 ## Validation matrix
 HTTP JSON and PostgreSQL table fixtures must share the envelope. Negative cases: unknown fields, missing revision, wrong discriminant, mismatched row width, invalid timestamp, oversized input, cross-tenant references (authorization layer), incompatible schema changes. Canonical serialization must have a documented algorithm and golden vectors before hashing.
 
