@@ -57,3 +57,26 @@ func TestResourceWireRejection(t *testing.T) {
 		})
 	}
 }
+
+func TestRevisionExactness(t *testing.T) {
+	const envelope = `{"schemaVersion":"1.0","id":"orders","tenantId":"tenant-a","connectionId":"conn","provider":"http","name":"Orders","revision":REV,"provenance":{"source":"manual","discoveredAt":"2026-12-05T00:00:00Z"}}`
+	for _, tc := range []struct {
+		number string
+		valid bool
+	}{
+		{"1", true}, {"1.0", true}, {"1e0", true},
+		{"100e-2", true}, {"0.01e2", true},
+		{"9007199254740991", true}, {"90071992547409910e-1", true},
+		{"1.0000000000000001", false}, {"9007199254740991.1", false},
+		{"9007199254740992", false}, {"0", false}, {"-1", false},
+		{"1e-1", false}, {"1e999999999999999999999", false},
+		{"1e-9223372036854775808", false},
+	} {
+		t.Run(tc.number, func(t *testing.T) {
+			err := ValidateResource([]byte(strings.Replace(envelope, "REV", tc.number, 1)))
+			if (err == nil) != tc.valid {
+				t.Fatalf("want valid=%t, got %v", tc.valid, err)
+			}
+		})
+	}
+}
