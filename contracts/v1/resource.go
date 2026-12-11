@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -45,8 +44,7 @@ func ValidateResource(data []byte) error {
 	if v, exists := m["description"]; exists && !boundedString(v,0,4096) { return fmt.Errorf("invalid description") }
 	n, ok := m["revision"].(json.Number)
 	if !ok { return fmt.Errorf("invalid revision") }
-	f, err := strconv.ParseFloat(string(n),64)
-	if err != nil || f < 1 || f > 9007199254740991 || math.Trunc(f) != f { return fmt.Errorf("invalid revision") }
+	if !validRevision(string(n)) { return fmt.Errorf("invalid revision") }
 	p, ok := m["provenance"].(map[string]any)
 	if !ok || len(p) != 2 || (p["source"] != "manual" && p["source"] != "discovery") { return fmt.Errorf("invalid provenance") }
 	ts, ok := p["discoveredAt"].(string)
@@ -97,4 +95,34 @@ func readValue(d *json.Decoder, depth int) (any,error) {
 	default:
 		return t,nil
 	}
+}
+
+ // validRevision checks decimal integrality without floating-point rounding or
+ // allocating a power of ten from an untrusted exponent.
+func validRevision(s string) bool {
+	if strings.HasPrefix(s, "-") { return false }
+	mantissa, exponent, hasExponent := strings.Cut(strings.ToLower(s), "e")
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	if digits == "" { return false }
+	exp := int64(0)
+	if hasExponent {
+		var err error
+		exp, err = strconv.ParseInt(exponent, 10, 64)
+		if err != nil { return false }
+	}
+	// Any exponent outside this bound cannot yield a positive safe integer.
+	if exp > int64(len(s))+16 || exp < -int64(len(s)) { return false }
+	scale := exp-int64(len(fraction))
+	if scale < 0 {
+		remove := -scale
+		if remove >= int64(len(digits)) { return false }
+		cut := len(digits)-int(remove)
+		if strings.Trim(digits[cut:], "0") != "" { return false }
+		digits = digits[:cut]
+	} else {
+		if int64(len(digits))+scale > 16 { return false }
+		digits += strings.Repeat("0", int(scale))
+	}
+	return len(digits)<16 || (len(digits)==16 && digits<="9007199254740991")
 }
