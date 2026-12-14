@@ -8,7 +8,7 @@ const schema = JSON.parse(
 );
 
 // Assert the UTC calendar profile rather than treating format as annotation.
-const ajv = new Ajv2020({ strict: true, validateFormats: true });
+const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, validateFormats: true });
 ajv.addFormat('date-time', {
   type: 'string',
   validate(value: string) {
