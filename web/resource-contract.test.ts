@@ -36,6 +36,53 @@ ajv.addFormat('date-time', {
 const validate = ajv.compile(schema);
 const fixtures = readdirSync(directory).filter((name) => name.endsWith('.json'));
 
+// Node 24 exposes the original primitive token through the JSON reviver context.
+function validRevisionToken(source: string): boolean {
+  const match = /^(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
+  if (!match) {
+    return false;
+  }
+  const [, whole, fraction = '', exponent = '0'] = match;
+  let digits = (whole + fraction).replace(/^0+/, '');
+  const exp = Number(exponent);
+  if (!digits || !Number.isSafeInteger(exp) || Math.abs(exp) > source.length + 16) {
+    return false;
+  }
+  const scale = exp - fraction.length;
+  if (scale < 0) {
+    const cut = digits.length + scale;
+    if (cut <= 0 || /[^0]/.test(digits.slice(cut))) {
+      return false;
+    }
+    digits = digits.slice(0, cut);
+  } else {
+    if (digits.length + scale > 16) {
+      return false;
+    }
+    digits += '0'.repeat(scale);
+  }
+  return digits.length < 16 || (digits.length === 16 && digits <= '9007199254740991');
+}
+
+function validateWire(raw: string): boolean {
+  const tokens = new WeakMap<object, string>();
+  const value: unknown = JSON.parse(
+    raw,
+    function (this: object, key: string, value: unknown, context?: { source?: string }) {
+      if (key === 'revision' && typeof value === 'number') {
+        tokens.set(this, context?.source ?? '');
+      }
+      return value;
+    }
+  );
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    validRevisionToken(tokens.get(value) ?? '') &&
+    validate(value)
+  );
+}
+
 describe('resource schema fixture parity', () => {
   it('includes positive and negative fixtures', () => {
     expect(fixtures.some((name) => name.endsWith('.valid.json'))).toBe(true);
@@ -45,7 +92,6 @@ describe('resource schema fixture parity', () => {
   it.each(fixtures)('%s', (name) => {
     const valid = name.endsWith('.valid.json');
     expect(valid || name.endsWith('.invalid.json')).toBe(true);
-    const value: unknown = JSON.parse(readFileSync(new URL(name, directory), 'utf8'));
-    expect(validate(value), JSON.stringify(validate.errors)).toBe(valid);
+    expect(validateWire(readFileSync(new URL(name, directory), 'utf8'))).toBe(valid);
   });
 });
