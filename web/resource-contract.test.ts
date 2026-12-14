@@ -1,16 +1,16 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import Ajv2020 from 'ajv/dist/2020';
-import { describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync } from "node:fs";
+import Ajv2020 from "ajv/dist/2020";
+import { describe, expect, it } from "vitest";
 
-const directory = new URL('../contracts/v1/fixtures/', import.meta.url);
+const directory = new URL("../contracts/v1/fixtures/", import.meta.url);
 const schema = JSON.parse(
-  readFileSync(new URL('../contracts/v1/resource.schema.json', import.meta.url), 'utf8')
+  readFileSync(new URL("../contracts/v1/resource.schema.json", import.meta.url), "utf8"),
 );
 
 // Assert the UTC calendar profile rather than treating format as annotation.
 const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, validateFormats: true });
-ajv.addFormat('date-time', {
-  type: 'string',
+ajv.addFormat("date-time", {
+  type: "string",
   validate(value: string) {
     const match = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/.exec(value);
     if (!match) {
@@ -34,7 +34,7 @@ ajv.addFormat('date-time', {
   },
 });
 const validate = ajv.compile(schema);
-const fixtures = readdirSync(directory).filter((name) => name.endsWith('.json'));
+const fixtures = readdirSync(directory).filter((name) => name.endsWith(".json"));
 
 // Node 24 exposes the original primitive token through the JSON reviver context.
 function validRevisionToken(source: string): boolean {
@@ -42,8 +42,8 @@ function validRevisionToken(source: string): boolean {
   if (!match) {
     return false;
   }
-  const [, whole, fraction = '', exponent = '0'] = match;
-  let digits = (whole + fraction).replace(/^0+/, '');
+  const [, whole, fraction = "", exponent = "0"] = match;
+  let digits = (whole + fraction).replace(/^0+/, "");
   const exp = Number(exponent);
   if (!digits || !Number.isSafeInteger(exp) || Math.abs(exp) > source.length + 16) {
     return false;
@@ -59,9 +59,9 @@ function validRevisionToken(source: string): boolean {
     if (digits.length + scale > 16) {
       return false;
     }
-    digits += '0'.repeat(scale);
+    digits += "0".repeat(scale);
   }
-  return digits.length < 16 || (digits.length === 16 && digits <= '9007199254740991');
+  return digits.length < 16 || (digits.length === 16 && digits <= "9007199254740991");
 }
 
 function validateWire(raw: string): boolean {
@@ -69,29 +69,29 @@ function validateWire(raw: string): boolean {
   const value: unknown = JSON.parse(
     raw,
     function (this: object, key: string, value: unknown, context?: { source?: string }) {
-      if (key === 'revision' && typeof value === 'number') {
-        tokens.set(this, context?.source ?? '');
+      if (key === "revision" && typeof value === "number") {
+        tokens.set(this, context?.source ?? "");
       }
       return value;
-    }
+    },
   );
   return (
-    typeof value === 'object' &&
+    typeof value === "object" &&
     value !== null &&
-    validRevisionToken(tokens.get(value) ?? '') &&
+    validRevisionToken(tokens.get(value) ?? "") &&
     validate(value)
   );
 }
 
-describe('resource schema fixture parity', () => {
-  it('includes positive and negative fixtures', () => {
-    expect(fixtures.some((name) => name.endsWith('.valid.json'))).toBe(true);
-    expect(fixtures.some((name) => name.endsWith('.invalid.json'))).toBe(true);
+describe("resource schema fixture parity", () => {
+  it("includes positive and negative fixtures", () => {
+    expect(fixtures.some((name) => name.endsWith(".valid.json"))).toBe(true);
+    expect(fixtures.some((name) => name.endsWith(".invalid.json"))).toBe(true);
   });
 
-  it.each(fixtures)('%s', (name) => {
-    const valid = name.endsWith('.valid.json');
-    expect(valid || name.endsWith('.invalid.json')).toBe(true);
-    expect(validateWire(readFileSync(new URL(name, directory), 'utf8'))).toBe(valid);
+  it.each(fixtures)("%s", (name) => {
+    const valid = name.endsWith(".valid.json");
+    expect(valid || name.endsWith(".invalid.json")).toBe(true);
+    expect(validateWire(readFileSync(new URL(name, directory), "utf8"))).toBe(valid);
   });
 });
