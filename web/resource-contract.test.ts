@@ -80,7 +80,12 @@ function validateWire(raw: string): boolean {
   const tokens = new WeakMap<object, string>();
   const value: unknown = JSON.parse(
     raw,
-    function (this: object, key: string, value: unknown, context?: { source?: string }) {
+    function (
+      this: object,
+      key: string,
+      value: unknown,
+      context?: { source?: string },
+    ) {
       if (key === "revision" && typeof value === "number") {
         tokens.set(this, context?.source ?? "");
       }
@@ -104,6 +109,8 @@ describe("resource schema fixture parity", () => {
   it.each(fixtures)("%s", (name) => {
     const valid = name.endsWith(".valid.json");
     expect(valid || name.endsWith(".invalid.json")).toBe(true);
-    expect(validateWire(readFileSync(new URL(name, directory), "utf8"))).toBe(valid);
+    expect(validateWire(readFileSync(new URL(name, directory), "utf8"))).toBe(
+      valid,
+    );
   });
 });
