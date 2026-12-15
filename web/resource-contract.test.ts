@@ -4,15 +4,25 @@ import { describe, expect, it } from "vitest";
 
 const directory = new URL("../contracts/v1/fixtures/", import.meta.url);
 const schema = JSON.parse(
-  readFileSync(new URL("../contracts/v1/resource.schema.json", import.meta.url), "utf8"),
+  readFileSync(
+    new URL("../contracts/v1/resource.schema.json", import.meta.url),
+    "utf8",
+  ),
 );
 
 // Assert the UTC calendar profile rather than treating format as annotation.
-const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, validateFormats: true });
+const ajv = new Ajv2020({
+  strict: true,
+  allowUnionTypes: true,
+  validateFormats: true,
+});
 ajv.addFormat("date-time", {
   type: "string",
   validate(value: string) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/.exec(value);
+    const match =
+      /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/.exec(
+        value,
+      );
     if (!match) {
       return false;
     }
@@ -61,7 +71,9 @@ function validRevisionToken(source: string): boolean {
     }
     digits += "0".repeat(scale);
   }
-  return digits.length < 16 || (digits.length === 16 && digits <= "9007199254740991");
+  return (
+    digits.length < 16 || (digits.length === 16 && digits <= "9007199254740991")
+  );
 }
 
 function validateWire(raw: string): boolean {
