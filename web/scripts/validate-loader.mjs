@@ -10,9 +10,14 @@ const dependencyList = source.match(/define\(\s*\[([^\]]*)\]/)?.[1];
 const dependencies = dependencyList
   ? Array.from(dependencyList.matchAll(/["'`]([^"'`]+)["'`]/g), ([, id]) => id)
   : [];
-const expectedDependencies = ["exports", "@grafana/data", "react/jsx-runtime"];
+const expectedDependencies = [
+  "exports",
+  "@grafana/data",
+  "react",
+  "react/jsx-runtime",
+].sort();
 
-if (JSON.stringify(dependencies) !== JSON.stringify(expectedDependencies)) {
+if (JSON.stringify([...dependencies].sort()) !== JSON.stringify(expectedDependencies)) {
   process.stderr.write(
     `Unexpected Grafana AMD dependencies: ${JSON.stringify(dependencies)}\n`,
   );
