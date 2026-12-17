@@ -10,7 +10,7 @@ describe("App", () => {
 
     expect(markup).toContain('<h1 id="page-title">Grafana Data Studio</h1>');
     expect(markup).toContain('class="data-studio-app shell"');
-    expect(markup).toContain('class="status"');
+    expect(markup).toContain('role="status"');
     expect(markup).toContain("Protected routes are disabled");
   });
 
