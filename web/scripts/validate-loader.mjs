@@ -17,7 +17,10 @@ const expectedDependencies = [
   "react/jsx-runtime",
 ].sort();
 
-if (JSON.stringify([...dependencies].sort()) !== JSON.stringify(expectedDependencies)) {
+if (
+  JSON.stringify([...dependencies].sort()) !==
+  JSON.stringify(expectedDependencies)
+) {
   process.stderr.write(
     `Unexpected Grafana AMD dependencies: ${JSON.stringify(dependencies)}\n`,
   );
