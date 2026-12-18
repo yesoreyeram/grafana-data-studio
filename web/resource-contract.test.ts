@@ -109,6 +109,8 @@ describe("resource schema fixture parity", () => {
   it.each(fixtures)("%s", (name) => {
     const valid = name.endsWith(".valid.json");
     expect(valid || name.endsWith(".invalid.json")).toBe(true);
-    expect(validateWire(readFileSync(new URL(name, directory), "utf8"))).toBe(valid);
+    expect(validateWire(readFileSync(new URL(name, directory), "utf8"))).toBe(
+      valid,
+    );
   });
 });
