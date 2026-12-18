@@ -14,6 +14,17 @@ describe("App", () => {
     expect(markup).toContain("Protected routes are disabled");
   });
 
+  it("starts at Connect with backward navigation disabled and explicit simulation boundaries", () => {
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).toContain("Step 1 of 7: Connect");
+    expect(markup).toContain("Example orders API");
+    expect(markup).toContain('<button type="button" disabled="">Back</button>');
+    expect(markup).toContain('<button type="button">Next</button>');
+    expect(markup).toContain("No network requests");
+    expect(markup).toContain("Management and execution permissions are not granted");
+  });
+
   it("scopes every stylesheet selector to the app root", () => {
     const stylesheet = readFileSync(
       new URL("./App.css", import.meta.url),
