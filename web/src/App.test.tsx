@@ -22,7 +22,9 @@ describe("App", () => {
     expect(markup).toContain('<button type="button" disabled="">Back</button>');
     expect(markup).toContain('<button type="button">Next</button>');
     expect(markup).toContain("No network requests");
-    expect(markup).toContain("Management and execution permissions are not granted");
+    expect(markup).toContain(
+      "Management and execution permissions are not granted",
+    );
   });
 
   it("scopes every stylesheet selector to the app root", () => {
