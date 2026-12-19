@@ -23,7 +23,7 @@ ajv.addFormat("date-time", {
       /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/.exec(
         value,
       );
-    if (!match) {
+    if (!match || match[0] !== value) {
       return false;
     }
     const [, y, m, d, h, min, s] = match;
@@ -101,6 +101,22 @@ function validateWire(raw: string): boolean {
 }
 
 describe("resource schema fixture parity", () => {
+  it("asserts timestamp formats independently of fixture discovery", () => {
+    const raw = readFileSync(
+      new URL("malformed-timestamp.invalid.json", directory),
+      "utf8",
+    );
+    const resource = JSON.parse(raw);
+    expect(validate(resource)).toBe(false);
+    expect(validate.errors?.some((error) => error.keyword === "format")).toBe(
+      true,
+    );
+    resource.provenance.discoveredAt = "2024-02-29T23:59:59Z";
+    expect(validate(resource)).toBe(true);
+    resource.provenance.discoveredAt = "2024-02-29T23:59:59Z\n";
+    expect(validate(resource)).toBe(false);
+  });
+
   it("includes positive and negative fixtures", () => {
     expect(fixtures.some((name) => name.endsWith(".valid.json"))).toBe(true);
     expect(fixtures.some((name) => name.endsWith(".invalid.json"))).toBe(true);
