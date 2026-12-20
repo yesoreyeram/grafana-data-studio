@@ -77,6 +77,9 @@ function validRevisionToken(source: string): boolean {
 }
 
 function validateWire(raw: string): boolean {
+  if (Buffer.byteLength(raw, "utf8") > 1024 * 1024) {
+    return false;
+  }
   const tokens = new WeakMap<object, string>();
   const value: unknown = JSON.parse(
     raw,
@@ -115,6 +118,15 @@ describe("resource schema fixture parity", () => {
     expect(validate(resource)).toBe(true);
     resource.provenance.discoveredAt = "2024-02-29T23:59:59Z\n";
     expect(validate(resource)).toBe(false);
+  });
+
+  it("rejects oversized wire payloads even with valid JSON whitespace", () => {
+    const name = fixtures.find((entry) => entry.endsWith(".valid.json"))!;
+    const raw = readFileSync(new URL(name, directory), "utf8");
+    expect(validateWire(raw)).toBe(true);
+    const padding = 1024 * 1024 - Buffer.byteLength(raw, "utf8");
+    expect(validateWire(raw + " ".repeat(padding))).toBe(true);
+    expect(validateWire(raw + " ".repeat(padding + 1))).toBe(false);
   });
 
   it("includes positive and negative fixtures", () => {
