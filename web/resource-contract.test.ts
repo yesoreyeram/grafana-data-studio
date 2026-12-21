@@ -76,6 +76,34 @@ function validRevisionToken(source: string): boolean {
   );
 }
 
+// JSON.parse validates syntax first; scan tokens iteratively to retain object keys
+// that the parser would otherwise silently overwrite.
+function hasUniqueObjectKeys(raw: string): boolean {
+  const stack: Array<Set<string> | null> = [];
+  const tokens = /"(?:[^"\\]|\\[\s\S])*"|[{}\[\]:,]|[^\s{}\[\]:,"]+/g;
+  let match: RegExpExecArray | null;
+  while ((match = tokens.exec(raw)) !== null) {
+    const token = match[0];
+    if (token === "{") {
+      stack.push(new Set<string>());
+    } else if (token === "[") {
+      stack.push(null);
+    } else if (token === "}" || token === "]") {
+      stack.pop();
+    } else if (token.startsWith('"')) {
+      const keys = stack[stack.length - 1];
+      if (keys && /^\s*:/.test(raw.slice(tokens.lastIndex))) {
+        const key: string = JSON.parse(token);
+        if (keys.has(key)) {
+          return false;
+        }
+        keys.add(key);
+      }
+    }
+  }
+  return true;
+}
+
 function validateWire(raw: string): boolean {
   if (Buffer.byteLength(raw, "utf8") > 1024 * 1024) {
     return false;
@@ -96,6 +124,7 @@ function validateWire(raw: string): boolean {
     },
   );
   return (
+    hasUniqueObjectKeys(raw) &&
     typeof value === "object" &&
     value !== null &&
     validRevisionToken(tokens.get(value) ?? "") &&
@@ -127,6 +156,17 @@ describe("resource schema fixture parity", () => {
     const padding = 1024 * 1024 - Buffer.byteLength(raw, "utf8");
     expect(validateWire(raw + " ".repeat(padding))).toBe(true);
     expect(validateWire(raw + " ".repeat(padding + 1))).toBe(false);
+  });
+
+  it("rejects duplicate object keys including escaped equivalents", () => {
+    expect(hasUniqueObjectKeys('{"a":1,"a":2}')).toBe(false);
+    expect(hasUniqueObjectKeys('{"outer":{"a":1,"a":2}}')).toBe(false);
+    expect(hasUniqueObjectKeys('{"a":1,"\\\\u0061":2}')).toBe(false);
+    expect(hasUniqueObjectKeys('[{"a":1},{"a":2}]')).toBe(true);
+    expect(hasUniqueObjectKeys('{"a":"a","b":"a"}')).toBe(true);
+    const name = fixtures.find((entry) => entry.endsWith(".valid.json"))!;
+    const raw = readFileSync(new URL(name, directory), "utf8");
+    expect(validateWire(raw.replace(/\{/, '{"revision":1,'))).toBe(false);
   });
 
   it("includes positive and negative fixtures", () => {
