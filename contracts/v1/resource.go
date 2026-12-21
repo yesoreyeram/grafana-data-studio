@@ -55,7 +55,9 @@ func ValidateResource(data []byte) error {
 		if !ok || len(a)>64 { return fmt.Errorf("invalid attributes") }
 		for _, x := range a {
 			switch x.(type) {
-			case nil, string, bool, json.Number:
+			case json.Number:
+				if _, err := x.(json.Number).Float64(); err != nil { return fmt.Errorf("invalid numeric attribute") }
+			case nil, string, bool:
 			default: return fmt.Errorf("invalid attribute value")
 			}
 		}
