@@ -161,7 +161,7 @@ describe("resource schema fixture parity", () => {
   it("rejects duplicate object keys including escaped equivalents", () => {
     expect(hasUniqueObjectKeys('{"a":1,"a":2}')).toBe(false);
     expect(hasUniqueObjectKeys('{"outer":{"a":1,"a":2}}')).toBe(false);
-    expect(hasUniqueObjectKeys('{"a":1,"\\\\u0061":2}')).toBe(false);
+    expect(hasUniqueObjectKeys('{"a":1,"\\u0061":2}')).toBe(false);
     expect(hasUniqueObjectKeys('[{"a":1},{"a":2}]')).toBe(true);
     expect(hasUniqueObjectKeys('{"a":"a","b":"a"}')).toBe(true);
     const name = fixtures.find((entry) => entry.endsWith(".valid.json"))!;
