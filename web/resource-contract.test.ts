@@ -80,7 +80,7 @@ function validRevisionToken(source: string): boolean {
 // that the parser would otherwise silently overwrite.
 function hasUniqueObjectKeys(raw: string): boolean {
   const stack: Array<Set<string> | null> = [];
-  const tokens = /"(?:[^"\\]|\\[\s\S])*"|[{}\[\]:,]|[^\s{}\[\]:,"]+/g;
+  const tokens = /"(?:[^"\\]|\[\s\S])*"|[{}[\]:,]|[^\s{}[\]:,"]+/g;
   let match: RegExpExecArray | null;
   while ((match = tokens.exec(raw)) !== null) {
     const token = match[0];
