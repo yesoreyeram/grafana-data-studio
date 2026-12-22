@@ -76,10 +76,7 @@ export function App() {
         >
           Back
         </button>
-        <button
-          type="button"
-          onClick={() => setStep(nextStep)}
-        >
+        <button type="button" onClick={() => setStep(nextStep)}>
           {step === steps.length - 1 ? "Restart demo" : "Next"}
         </button>
       </div>
