@@ -17,6 +17,14 @@ const fixture = {
   rows: [{ id: "order-001", status: "complete" }],
 };
 
+export function nextStep(current: number): number {
+  return (current + 1) % steps.length;
+}
+
+export function previousStep(current: number): number {
+  return Math.max(0, current - 1);
+}
+
 export function App() {
   const [step, setStep] = useState(0);
 
@@ -64,13 +72,13 @@ export function App() {
         <button
           type="button"
           disabled={step === 0}
-          onClick={() => setStep((current) => Math.max(0, current - 1))}
+          onClick={() => setStep(previousStep)}
         >
           Back
         </button>
         <button
           type="button"
-          onClick={() => setStep((current) => (current + 1) % steps.length)}
+          onClick={() => setStep(nextStep)}
         >
           {step === steps.length - 1 ? "Restart demo" : "Next"}
         </button>
