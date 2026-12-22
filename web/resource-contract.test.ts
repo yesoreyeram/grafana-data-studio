@@ -44,7 +44,9 @@ ajv.addFormat("date-time", {
   },
 });
 const validate = ajv.compile(schema);
-const fixtures = readdirSync(directory).filter((name) => name.endsWith(".json"));
+const fixtures = readdirSync(directory).filter((name) =>
+  name.endsWith(".json"),
+);
 
 // Node 24 exposes the original primitive token through the JSON reviver context.
 function validRevisionToken(source: string): boolean {
@@ -55,7 +57,11 @@ function validRevisionToken(source: string): boolean {
   const [, whole, fraction = "", exponent = "0"] = match;
   let digits = (whole + fraction).replace(/^0+/, "");
   const exp = Number(exponent);
-  if (!digits || !Number.isSafeInteger(exp) || Math.abs(exp) > source.length + 16) {
+  if (
+    !digits ||
+    !Number.isSafeInteger(exp) ||
+    Math.abs(exp) > source.length + 16
+  ) {
     return false;
   }
   const scale = exp - fraction.length;
