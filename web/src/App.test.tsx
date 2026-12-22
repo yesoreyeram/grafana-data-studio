@@ -2,7 +2,27 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { App } from "./App";
+import { App, nextStep, previousStep } from "./App";
+
+describe("fixture navigation", () => {
+  it("advances through all seven stages and restarts", () => {
+    let step = 0;
+    for (let expected = 1; expected < 7; expected++) {
+      step = nextStep(step);
+      expect(step).toBe(expected);
+    }
+    expect(nextStep(step)).toBe(0);
+  });
+
+  it("moves backward without leaving the first stage", () => {
+    let step = 6;
+    for (let expected = 5; expected >= 0; expected--) {
+      step = previousStep(step);
+      expect(step).toBe(expected);
+    }
+    expect(previousStep(step)).toBe(0);
+  });
+});
 
 describe("App", () => {
   it("renders the shell without enabling protected routes", () => {
