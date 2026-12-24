@@ -47,6 +47,15 @@ describe("App", () => {
     );
   });
 
+  it("provides named landmarks and a live workflow status", () => {
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).toContain('aria-labelledby="page-title"');
+    expect(markup).toContain('aria-labelledby="workflow-title"');
+    expect(markup).toContain('<h2 id="workflow-title">Connect</h2>');
+    expect(markup).toContain('role="status"');
+  });
+
   it("scopes every stylesheet selector to the app root", () => {
     const stylesheet = readFileSync(
       new URL("./App.css", import.meta.url),
