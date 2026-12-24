@@ -19,7 +19,7 @@ var utcTimestamp = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[
 
 // ValidateResource checks wire shape only; tenant metadata is not authorization.
 func ValidateResource(data []byte) error {
-	if len(data) > MaxResourceBytes || !utf8.Valid(data) {
+	if len(data) > MaxResourceBytes || !utf8.Valid(data) || !validSurrogateEscapes(data) {
 		return fmt.Errorf("invalid resource encoding or size")
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -185,4 +185,40 @@ func validRevision(s string) bool {
 		digits += strings.Repeat("0", int(scale))
 	}
 	return len(digits) < 16 || (len(digits) == 16 && digits <= "9007199254740991")
+}
+
+// validSurrogateEscapes rejects unpaired UTF-16 escapes before encoding/json
+// can replace them with U+FFFD. JSON syntax is checked by the decoder.
+func validSurrogateEscapes(data []byte) bool {
+	for i := 0; i < len(data); i++ {
+		if data[i] != '\\' {
+			continue
+		}
+		i++
+		if i >= len(data) || data[i] != 'u' {
+			continue
+		}
+		if i+4 >= len(data) {
+			return false
+		}
+		v, err := strconv.ParseUint(string(data[i+1:i+5]), 16, 16)
+		if err != nil {
+			return false
+		}
+		i += 4
+		if v >= 0xDC00 && v <= 0xDFFF {
+			return false
+		}
+		if v >= 0xD800 && v <= 0xDBFF {
+			if i+6 >= len(data) || data[i+1] != '\\' || data[i+2] != 'u' {
+				return false
+			}
+			low, err := strconv.ParseUint(string(data[i+3:i+7]), 16, 16)
+			if err != nil || low < 0xDC00 || low > 0xDFFF {
+				return false
+			}
+			i += 6
+		}
+	}
+	return true
 }
