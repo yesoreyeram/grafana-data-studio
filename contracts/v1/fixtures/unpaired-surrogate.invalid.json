@@ -1,0 +1,1 @@
+{"schemaVersion":"1.0","id":"orders","tenantId":"tenant-a","connectionId":"conn","provider":"http","name":"Orders","revision":1,"provenance":{"source":"manual","discoveredAt":"2026-12-05T00:00:00Z"},"attributes":{"\ud800":1}}
