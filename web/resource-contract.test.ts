@@ -97,9 +97,13 @@ function hasUniqueObjectKeys(raw: string): boolean {
     } else if (token === "}" || token === "]") {
       stack.pop();
     } else if (token.startsWith('"')) {
+      const decoded: string = JSON.parse(token);
+      if (/[\uD800-\uDFFF]/u.test(decoded)) {
+        return false;
+      }
       const keys = stack[stack.length - 1];
       if (keys && /^\s*:/.test(raw.slice(tokens.lastIndex))) {
-        const key: string = JSON.parse(token);
+        const key = decoded;
         if (keys.has(key)) {
           return false;
         }
