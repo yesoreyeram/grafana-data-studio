@@ -78,3 +78,57 @@ body.theme-dark .data-studio-app {
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+.data-studio-app section {
+  min-width: 0;
+  margin-block: 16px;
+  overflow-x: auto;
+}
+
+.data-studio-app table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.data-studio-app caption {
+  padding: 8px;
+  text-align: left;
+  color: var(--shell-muted);
+}
+
+.data-studio-app th,
+.data-studio-app td {
+  padding: 8px;
+  border-bottom: 1px solid var(--shell-border);
+}
+
+.data-studio-app button {
+  min-height: 44px;
+  margin: 4px 8px 4px 0;
+  padding: 8px 16px;
+  border: 1px solid var(--shell-border);
+  border-radius: 6px;
+  background: var(--shell-surface);
+  color: var(--shell-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.data-studio-app button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.data-studio-app button:disabled {
+  color: var(--shell-muted);
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .data-studio-app {
+    margin: 16px auto;
+    padding: 16px;
+    overflow-wrap: anywhere;
+  }
+}
