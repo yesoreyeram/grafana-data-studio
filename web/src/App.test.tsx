@@ -68,6 +68,10 @@ describe("App", () => {
 
     expect(selectors.length).toBeGreaterThan(0);
     for (const selectorGroup of selectors) {
+      // Media queries group rules; their nested selectors are checked separately.
+      if (/^@media\s+\([^{}]+\)$/.test(selectorGroup)) {
+        continue;
+      }
       expect(
         selectorGroup.split(",").every((selector) => {
           const trimmed = selector.trim();
