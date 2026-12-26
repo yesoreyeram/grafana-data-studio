@@ -119,20 +119,25 @@ function validateWire(raw: string): boolean {
     return false;
   }
   const tokens = new WeakMap<object, string>();
-  const value: unknown = JSON.parse(
-    raw,
-    function (
-      this: object,
-      key: string,
-      value: unknown,
-      context?: { source?: string },
-    ) {
-      if (key === "revision" && typeof value === "number") {
-        tokens.set(this, context?.source ?? "");
-      }
-      return value;
-    },
-  );
+  let value: unknown;
+  try {
+    value = JSON.parse(
+      raw,
+      function (
+        this: object,
+        key: string,
+        value: unknown,
+        context?: { source?: string },
+      ) {
+        if (key === "revision" && typeof value === "number") {
+          tokens.set(this, context?.source ?? "");
+        }
+        return value;
+      },
+    );
+  } catch {
+    return false;
+  }
   return (
     hasUniqueObjectKeys(raw) &&
     typeof value === "object" &&
@@ -157,6 +162,12 @@ describe("resource schema fixture parity", () => {
     expect(validate(resource)).toBe(true);
     resource.provenance.discoveredAt = "2024-02-29T23:59:59Z\n";
     expect(validate(resource)).toBe(false);
+  });
+
+  it("rejects malformed JSON without throwing", () => {
+    for (const raw of ["", "{", "{}{}", '{"revision":}']) {
+      expect(validateWire(raw)).toBe(false);
+    }
   });
 
   it("rejects oversized wire payloads even with valid JSON whitespace", () => {
